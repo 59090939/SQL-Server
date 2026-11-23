@@ -98,13 +98,35 @@ GEORADIUS locations 120.15 30.27 100 km WITHDIST COUNT 10 ASC
 ● Stream：XLEN
 
 ⬤ How to generate a large amount of redis data
+● string
 #!/bin/bash
 # Generate around 32kB (+ around 33% base64 overhead) of random characters
 stuff=$(head -c 32000 /dev/urandom | base64)
 
 # Set 100,000 keys to 1kB strings, e.g. SET key32 A87H34..PHNQZ
 for ((i=0;i<999;i++)); do
-   redis-cli -h 192.168.12.99 -p 6379 -a root1234 SET key$i "${stuff:RANDOM:1024}"
+   redis-cli -h 192.168.12.99 -p 6379 -a root1234 SET key:$i "${stuff:RANDOM:1024}"
+done
+
+● set
+#!/bin/bash
+# Generate around 32kB (+ around 33% base64 overhead) of random characters
+stuff=$(head -c 32000 /dev/urandom | base64)
+
+# Set 100,000 keys to 1kB strings, e.g. SET key32 A87H34..PHNQZ
+for ((i=0;i<999;i++)); do
+   redis-cli -h 192.168.12.99 -p 6379 -a root1234 sadd abc:$i name "${stuff:RANDOM:1024}"
+done
+
+● hash
+#!/bin/bash
+
+# Generate around 32kB (+ around 33% base64 overhead) of random characters
+stuff=$(head -c 32000 /dev/urandom | base64)
+
+# Set 100,000 keys to 1kB strings, e.g. SET key32 A87H34..PHNQZ
+for ((i=0;i<999;i++)); do
+   redis-cli -h 192.168.12.99 -p 6379 -a root1234 HSET vemcp:a$i name "${stuff:RANDOM:1024}"
 done
 
 ⬤ 集群版
@@ -127,7 +149,12 @@ db0:keys=10,expires=0,avg_ttl=0
 127.0.0.1:6379> dbsize
 (integer) 10
 
+● find bigkeys
 redis-cli -c -h 127.0.0.1 -a root123 -p 6379 --bigkeys
+● 先预览，确认匹配的key
+redis-cli -h 127.0.0.1 -p 6379 -a root1234 --scan --pattern "key*"
+● 批量删除，-L 100 每批删100个，控制压力
+redis-cli -h 127.0.0.1 -p 6379 -a root1234 --scan --pattern "key*" | xargs -L 100 redis-cli -h 127.0.0.1 -p 6379 -a "root1234" UNLINK 
 
 ⬤ Specific section
 INFO server        # version, OS, uptime
