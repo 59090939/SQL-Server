@@ -97,3 +97,64 @@ NR>1 {
 ES_USER="elastic"
 ES_PWD="111111"
 curl -s -u ${ES_USER}:${ES_PWD} "http://192.168.12.189:9200/_cat/indices?v&h=index,cd" | awk 'NR>1 && $2!="" {ts=$2;sec=int(ts/1000);cmd="date -d @"sec" \"+%Y-%m-%d %H:%M:%S\"";cmd | getline dt;close(cmd);printf "%-30s %15s %s\n",$1,$2,dt}'
+
+⬤ es_backup_index.conf
+input {
+  elasticsearch {
+    hosts => ["http://192.168.12.189:9200"]
+    index => "sample-json-data"
+    docinfo => true
+    user => "elastic"
+    password => "111111"
+    scroll => "5m"
+    size => 1000
+  }
+}
+filter {
+  # 可选：去掉 logstash 自动新增字段，按需取舍
+  mutate {
+    remove_field => ["@timestamp", "@version"]
+  }
+}
+output {
+  file {
+    path => "/usr/local/src/es_backup/my_index-%{+YYYYMMDD}.json"
+    codec => json_lines
+  }
+  # stdout { codec => rubydebug }
+}
+
+⬤ import_json.conf
+input
+{
+    file
+ {
+    type=>"json"
+    path=>"/usr/local/src/features.json"
+    start_position=>"beginning"
+    sincedb_path=>"/dev/null"
+ }
+}
+filter
+{
+    json{
+            source=>"message"
+            remove_field=>["[]message"]
+        }
+        mutate {
+            remove_field=>["message","host","@version","@timestamp","path","type"]
+        }
+}
+output
+{
+    elasticsearch{
+        hosts=>["http://192.168.12.191:9200"]
+        manage_template=>false
+        index=>"sample-json-data"
+        user=>"elastic"
+        password=>"111111"
+        ssl=>false
+        ssl_certificate_verification=>false
+    }
+}
+
